@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BioQuest: Professora Rosângela</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js" type="module"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js" type="module"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js" type="module"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #f0fdf4;
+            color: #166534;
+        }
+
+        .gradient-bg {
+            background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+        }
+
+        .avatar-img {
+            width: 200px;
+            height: 200px;
+            margin: 0 auto 1.5rem;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 6px solid white;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .prof-badge {
+            background: #dcfce7;
+            color: #166534;
+            padding: 0.5rem 1.25rem;
+            border-radius: 9999px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            display: inline-block;
+            margin-bottom: 1.5rem;
+            border: 2px solid #bcf0da;
+        }
+
+        .hidden { display: none; }
+        
+        /* Flashcards transition effects */
+        .perspective-1000 { perspective: 1000px; }
+        .card-inner {
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        .card-flipped .card-inner { transform: rotateY(180deg); }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            border-radius: 1.5rem;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 2rem; box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .card-back { transform: rotateY(180deg); background: white; }
+
+        .theme-bacteria { border: 4px solid #9333ea; background: #faf5ff; }
+        .theme-fungi { border: 4px solid #ea580c; background: #fff7ed; }
+        .theme-plants { border: 4px solid #16a34a; background: #f0fdf4; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <!-- Header -->
+    <header class="text-center my-6">
+        <h1 class="text-4xl font-black text-green-900 tracking-tight">BioQuest</h1>
+        <p class="text-green-600 font-medium">Missão Reprodução Assexuada</p>
+    </header>
+
+    <!-- Main Container -->
+    <main id="game-container" class="w-full max-w-xl bg-white p-8 md:p-12 rounded-[2.5rem] shadow-xl border-t-8 border-green-500">
+        
+        <!-- Registration Screen -->
+        <div id="registration-screen" class="text-center">
+            <!-- Imagem da Professora carregada via Base64 do sistema -->
+            <img src="https://api.clippath.com/render/image?id=uploaded:check-box-(1).png-6174df22-e3c5-4311-8cfd-153a2eb31cc5" alt="Avatar Professora Rosângela" class="avatar-img">
+            
+            <div class="prof-badge">Professora Rosângela</div>
+            
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">Olá, pequeno cientista!</h2>
+            
+            <div class="space-y-4 mb-8">
+                <input type="text" id="input-name" class="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-green-500 outline-none transition-all" placeholder="Qual é o teu nome?">
+                <input type="text" id="input-class" class="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl focus:border-green-500 outline-none transition-all" placeholder="E a tua turma?">
+            </div>
+            
+            <button onclick="saveStudentAndStart()" class="gradient-bg text-white py-4 px-10 rounded-2xl font-bold w-full shadow-lg hover:brightness-110 active:scale-95 transition-all">
+                Começar Aventura!
+            </button>
+        </div>
+
+        <!-- Menu Screen (Oculto inicialmente) -->
+        <div id="welcome-screen" class="hidden text-center">
+            <h2 id="welcome-msg" class="text-2xl font-bold mb-8">Bem-vindo!</h2>
+            <div class="grid grid-cols-1 gap-4">
+                <button onclick="startMode('flashcards')" class="bg-purple-50 border-2 border-purple-200 p-6 rounded-3xl hover:bg-purple-100 transition-all flex items-center gap-4">
+                    <span class="text-4xl">📚</span>
+                    <div class="text-left">
+                        <p class="font-bold text-purple-900">Revisão Mágica</p>
+                        <p class="text-sm text-purple-700">Aprende com flashcards</p>
+                    </div>
+                </button>
+                <button onclick="startMode('quiz')" class="bg-green-50 border-2 border-green-200 p-6 rounded-3xl hover:bg-green-100 transition-all flex items-center gap-4">
+                    <span class="text-4xl">🎯</span>
+                    <div class="text-left">
+                        <p class="font-bold text-green-900">Grande Desafio</p>
+                        <p class="text-sm text-green-700">Testa os teus conhecimentos</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Outros ecrãs seriam inseridos aqui conforme o fluxo do jogo -->
+        <div id="quiz-mode" class="hidden">
+            <div class="flex justify-between mb-4 text-xs font-bold text-gray-400 uppercase tracking-widest">
+                <span>Questão <span id="current-q">1</span>/5</span>
+                <span>Pontos: <span id="score">0</span></span>
+            </div>
+            <h3 id="quiz-question" class="text-xl font-bold mb-6 text-gray-800">...</h3>
+            <div id="options" class="space-y-3"></div>
+            <div id="ai-explanation" class="hidden mt-6 p-4 bg-blue-50 rounded-2xl border border-blue-100 italic text-sm text-blue-800">
+                <p id="ai-text"></p>
+            </div>
+            <button id="btn-next-quiz" onclick="nextQuizStep()" class="hidden mt-6 w-full py-4 gradient-bg text-white rounded-2xl font-bold shadow-md">Continuar</button>
+        </div>
+
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuração Firebase (usando as variáveis de ambiente fornecidas)
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "" };
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'biologia-profa-rosangela';
+
+        let student = { name: "", class: "" };
+        let score = 0;
+        let currentIdx = 0;
+
+        const quizData = [
+            { q: "As bactérias reproduzem-se dividindo-se em duas. Como se chama esse processo?", options: ["Esporulação", "Divisão Binária", "Gemação", "Fragmentação"], correct: 1 },
+            { q: "Os fungos (bolores) produzem pequenas células que voam pelo ar chamadas:", options: ["Sementes", "Esporos", "Ovos", "Pólen"], correct: 1 },
+            { q: "Na reprodução assexuada, os filhos são:", options: ["Diferentes dos pais", "Iguais aos pais (clones)", "Apenas parecidos", "Sempre maiores"], correct: 1 }
+        ];
+
+        window.saveStudentAndStart = function() {
+            const name = document.getElementById('input-name').value.trim();
+            const clazz = document.getElementById('input-class').value.trim();
+            if (!name || !clazz) return;
+            student = { name, class: clazz };
+            document.getElementById('registration-screen').classList.add('hidden');
+            document.getElementById('welcome-screen').classList.remove('hidden');
+            document.getElementById('welcome-msg').innerText = `Olá, ${name}! Prontos para o laboratório?`;
+        };
+
+        window.startMode = function(mode) {
+            document.getElementById('welcome-screen').classList.add('hidden');
+            if (mode === 'quiz') {
+                document.getElementById('quiz-mode').classList.remove('hidden');
+                showQuiz();
+            }
+        };
+
+        function showQuiz() {
+            const q = quizData[currentIdx];
+            document.getElementById('current-q').innerText = currentIdx + 1;
+            document.getElementById('quiz-question').innerText = q.q;
+            const container = document.getElementById('options');
+            container.innerHTML = '';
+            q.options.forEach((opt, i) => {
+                const b = document.createElement('button');
+                b.className = "w-full p-4 text-left border-2 border-gray-100 rounded-2xl hover:border-green-200 hover:bg-green-50 transition-all font-medium";
+                b.innerText = opt;
+                b.onclick = () => checkAnswer(i);
+                container.appendChild(b);
+            });
+        }
+
+        function checkAnswer(i) {
+            const q = quizData[currentIdx];
+            const btns = document.querySelectorAll('#options button');
+            btns.forEach(b => b.disabled = true);
+            
+            if (i === q.correct) {
+                btns[i].classList.add('bg-green-500', 'text-white', 'border-green-500');
+                score += 20;
+            } else {
+                btns[i].classList.add('bg-red-500', 'text-white', 'border-red-500');
+                btns[q.correct].classList.add('bg-green-500', 'text-white', 'border-green-500');
+            }
+            
+            document.getElementById('score').innerText = score;
+            document.getElementById('ai-explanation').classList.remove('hidden');
+            document.getElementById('ai-text').innerText = "A Prof.ª Rosângela está a preparar o próximo desafio...";
+            document.getElementById('btn-next-quiz').classList.remove('hidden');
+        }
+
+        window.nextQuizStep = async function() {
+            currentIdx++;
+            if (currentIdx < quizData.length) {
+                document.getElementById('ai-explanation').classList.add('hidden');
+                document.getElementById('btn-next-quiz').classList.add('hidden');
+                showQuiz();
+            } else {
+                alert(`Parabéns! Terminaste com ${score} pontos!`);
+                location.reload();
+            }
+        };
+
+        // Inicia Autenticação Anónima para o Firestore
+        (async () => {
+            try { await signInAnonymously(auth); } catch(e) {}
+        })();
+    </script>
+</body>
+</html>
